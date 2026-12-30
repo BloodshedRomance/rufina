@@ -11,12 +11,15 @@ import os
 import plistlib
 import socket
 import subprocess
+import time
 
 from .disks import DiskError, Drive, NotAuthorized, drive_name, human_size
 
 DISKUTIL = "/usr/sbin/diskutil"
 AUTHOPEN = "/usr/libexec/authopen"
 FORMATS = {"vfat": "FAT32", "exfat": "ExFAT"}
+COULD_NOT_OPEN = "-69877"  # diskutil's error number
+BUSY_TRIES = 6
 SCHEMES = {"gpt": "GPT", "dos": "MBR"}
 
 
@@ -123,7 +126,27 @@ class MacDisks:
 
     def format(self, block: str, scheme: str, fs: str, label: str) -> str:
         """Fill the disk with one formatted partition and return its identifier."""
-        _run("partitionDisk", block, "1", SCHEMES[scheme], FORMATS[fs], label or "USB", "100%")
+        before = _identity(block)
+        for attempt in range(BUSY_TRIES):
+            try:
+                _run(
+                    "partitionDisk",
+                    block,
+                    "1",
+                    SCHEMES[scheme],
+                    FORMATS[fs],
+                    label or "USB",
+                    "100%",
+                )
+                break
+            except DiskError as exc:
+                # macOS may still be looking at the disk just after unmounting it.
+                if COULD_NOT_OPEN not in str(exc) or attempt == BUSY_TRIES - 1:
+                    raise
+            time.sleep(2)
+            if _identity(block) != before:
+                raise DiskError("The stick was unplugged or replaced. Nothing was written.")
+            _run("unmountDisk", block)
         for disk in _plist("list", "-plist", block)["AllDisksAndPartitions"]:
             if disk["DeviceIdentifier"] == block and disk.get("Partitions"):
                 # With GPT, diskutil puts an EFI partition in front of ours.
@@ -151,6 +174,11 @@ class MacDisks:
 
     def can_format(self, fs: str) -> tuple[bool, str]:
         return fs in FORMATS, "support for it in macOS"
+
+
+def _identity(block: str) -> tuple:
+    info = _plist("info", "-plist", block)
+    return tuple(info.get(key) for key in ("DeviceTreePath", "MediaName", "Size"))
 
 
 def _mounts(disk: dict) -> list[str]:

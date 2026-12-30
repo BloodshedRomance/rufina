@@ -82,7 +82,7 @@ To update, download the newer file. To uninstall, delete the AppImage (run it wi
 
 ## Install on a Mac (beta)
 
-You need macOS 13 or newer. From the [releases page](https://github.com/BloodshedRomance/rufina/releases), download the file for your Mac. To see which you have, choose Apple menu → **About This Mac**.
+You need macOS 12 or newer. From the [releases page](https://github.com/BloodshedRomance/rufina/releases), download the file for your Mac. To see which you have, choose Apple menu → **About This Mac**.
 
 | Your Mac | File |
 | --- | --- |

@@ -3,6 +3,7 @@
 import pytest
 
 from rufina import macos
+from rufina.disks import DiskError
 from rufina.macos import MacDisks
 
 
@@ -105,3 +106,44 @@ def test_system_on_a_usb_drive_is_hidden(listed):
     moved = tree()
     moved[1]["APFSPhysicalStores"] = [{"DeviceIdentifier": "disk4s1"}]
     assert listed(moved, hard=True) == []
+
+
+@pytest.fixture
+def busy(monkeypatch):
+    """A disk that macOS can't open the first two times."""
+    state = {"errors": ["Error: -69877: Couldn't open device"] * 2, "names": [], "tried": 0}
+
+    def run(verb, *args):
+        if verb == "partitionDisk":
+            state["tried"] += 1
+            if state["errors"]:
+                raise DiskError(state["errors"].pop())
+
+    def plist(verb, *args):
+        if verb == "list":
+            return {"AllDisksAndPartitions": tree()[2:]}
+        return info("disk4", MediaName=state["names"].pop(0) if state["names"] else "Ultra")
+
+    monkeypatch.setattr(macos, "_run", run)
+    monkeypatch.setattr(macos, "_plist", plist)
+    monkeypatch.setattr(macos.time, "sleep", lambda _: None)
+    return state
+
+
+def test_format_waits_for_a_busy_disk(busy):
+    assert MacDisks().format("disk4", "dos", "vfat", "X") == "disk4s1"
+    assert busy["tried"] == 3
+
+
+def test_format_stops_if_the_stick_is_swapped_while_waiting(busy):
+    busy["names"] = ["Ultra", "Other"]
+    with pytest.raises(DiskError, match="replaced"):
+        MacDisks().format("disk4", "dos", "vfat", "X")
+    assert busy["tried"] == 1
+
+
+def test_other_format_errors_are_not_retried(busy):
+    busy["errors"] = ["Error: -69888: Couldn't unmount disk"]
+    with pytest.raises(DiskError, match="69888"):
+        MacDisks().format("disk4", "dos", "vfat", "X")
+    assert busy["tried"] == 1
