@@ -2,8 +2,10 @@
 
 import pytest
 
-from rufina import disks, udisks
-from rufina.udisks import I_BLOCK, I_DRIVE, I_FS, I_PART, DiskError, UDisks
+pytest.importorskip("jeepney")  # only installed on Linux
+
+from rufina import disks, udisks  # noqa: E402
+from rufina.udisks import I_BLOCK, I_DRIVE, I_FS, I_PART, DiskError, UDisks  # noqa: E402
 
 
 def block(dev, drive, **kw):
