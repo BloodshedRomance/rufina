@@ -7,7 +7,8 @@ case "$(uname -m)" in arm64) arch=AppleSilicon ;; *) arch=Intel ;; esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 python3 -m venv "$work/venv"
-"$work/venv/bin/pip" install --quiet --disable-pip-version-check "PySide6-Essentials>=6.5" pyinstaller
+# Newer PySide6 releases only run on the newest macOS. 6.10 runs on 13 and up.
+"$work/venv/bin/pip" install --quiet --disable-pip-version-check "PySide6-Essentials~=6.10.1" pyinstaller
 
 "$work/venv/bin/python" packaging/make_icon.py "$work/Rufina.iconset"
 iconutil -c icns -o "$work/Rufina.icns" "$work/Rufina.iconset"
@@ -22,6 +23,10 @@ plist="$app/Contents/Info.plist"
 # The oldest system this runs on is decided by the Python and Qt builds inside.
 minimum="$(find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' -o -perm -u+x \) -print0 |
   xargs -0 -n1 otool -l 2>/dev/null | awk '$1 == "minos" {print $2}' | sort -t. -k1,1n -k2,2n | tail -n1)"
+if [ "${minimum%%.*}" -gt 13 ]; then
+  echo "Something in the app needs macOS $minimum; it should run on 13." >&2
+  exit 1
+fi
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
 plutil -replace CFBundleVersion -string "$version" "$plist"
 plutil -replace LSMinimumSystemVersion -string "$minimum" "$plist"

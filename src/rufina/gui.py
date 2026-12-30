@@ -221,7 +221,7 @@ class MainWindow(QMainWindow):
         outer = QVBoxLayout(root)
 
         box = QGroupBox("Drive")
-        form = QFormLayout(box)
+        form = _form(box)
         self.drive_box = QComboBox()
         self.drive_box.setMinimumContentsLength(38)
         self.drive_box.setSizeAdjustPolicy(
@@ -250,7 +250,7 @@ class MainWindow(QMainWindow):
         outer.addWidget(box)
 
         box = QGroupBox("Format")
-        form = QFormLayout(box)
+        form = _form(box)
         self.scheme_box = QComboBox()
         self.scheme_box.addItem("GPT", "gpt")
         self.scheme_box.addItem("MBR", "dos")
@@ -284,9 +284,10 @@ class MainWindow(QMainWindow):
         outer.addStretch(1)
 
         row = QHBoxLayout()
-        self.sums_button = QToolButton(text="Checksums")
-        self.log_button = QToolButton(text="Log")
-        self.about_button = QToolButton(text="About")
+        small = QPushButton if sys.platform == "darwin" else QToolButton
+        self.sums_button = small(text="Checksums")
+        self.log_button = small(text="Log")
+        self.about_button = small(text="About")
         for button in (self.sums_button, self.log_button, self.about_button):
             row.addWidget(button)
         row.addStretch(1)
@@ -652,6 +653,13 @@ def _fit_height(window: QWidget, content: QWidget) -> None:
         window.resize(window.width(), window.height() + missing)
 
 
+def _form(parent: QWidget) -> QFormLayout:
+    form = QFormLayout(parent)
+    # macOS would otherwise keep the fields narrow.
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    return form
+
+
 def _wrap(layout) -> QWidget:
     widget = QWidget()
     layout.setContentsMargins(0, 0, 0, 0)
@@ -665,7 +673,8 @@ def main(argv: list[str]) -> int:
     app.setOrganizationName("rufina")
     app.setApplicationDisplayName("Rufina")
     app.setDesktopFileName("rufina")
-    app.setWindowIcon(QIcon(ICON))
+    if sys.platform != "darwin":  # the app bundle has its own icon there
+        app.setWindowIcon(QIcon(ICON))
     window = MainWindow()
     window.show()
     if len(argv) > 1:
