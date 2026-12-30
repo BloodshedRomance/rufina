@@ -40,13 +40,13 @@ find "$qt/Qt/plugins/platforms" -type f ! -name '*xcb*' ! -name '*wayland*' ! -n
 # Qt's X11 support needs these, and several distributions don't preinstall them.
 ldconfig="$(command -v ldconfig || echo /sbin/ldconfig)"
 "$py" -m pip install --quiet --disable-pip-version-check --target "$work/tools" patchelf
-for lib in cursor icccm image keysyms render-util util; do
-  found="$("$ldconfig" -p | grep -o "/.*x86.64.*/libxcb-$lib\.so\.[0-9]*\|/usr/lib/libxcb-$lib\.so\.[0-9]*" | head -n1 || true)"
-  if [ -n "$found" ]; then
-    cp -L "$found" "$qt/Qt/lib/"
-    # They depend on each other, and must not rely on copies in the system.
-    "$work/tools/bin/patchelf" --set-rpath '$ORIGIN' "$qt/Qt/lib/$(basename "$found")"
-  else echo "libxcb-$lib not found" >&2; exit 1; fi
+for lib in libxcb-{cursor,icccm,image,keysyms,render-util,util,randr,render,shape,shm,sync,xfixes,xkb} \
+  libxkbcommon libxkbcommon-x11; do
+  found="$("$ldconfig" -p | awk -v lib="$lib.so." 'index($1, lib) == 1 && /x86-64/ {print $NF; exit}')"
+  [ -n "$found" ] || { echo "$lib not found" >&2; exit 1; }
+  cp -L "$found" "$qt/Qt/lib/"
+  # They depend on each other, and must not rely on copies in the system.
+  "$work/tools/bin/patchelf" --set-rpath '$ORIGIN' "$qt/Qt/lib/$(basename "$found")"
 done
 
 while :; do  # removing one library can make another unneeded

@@ -1,3 +1,5 @@
+![Rufina: from ISO to USB](docs/social.png)
+
 # Rufina
 
 Write bootable USB sticks from Linux, in one simple window.
