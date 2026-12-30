@@ -1,0 +1,24 @@
+# What has been tested
+
+Version 0.1.0, December 2026. These tests ran in virtual machines with emulated USB sticks, on Arch Linux with UDisks2. **It hasn't been tried on physical sticks yet.**
+
+| Test | Result |
+| --- | --- |
+| Write the Alpine Linux 3.25.1 ISO | Identical to the ISO. Boots to a login prompt in BIOS and UEFI mode |
+| Cancel in the middle of a write | Stops, says the stick is incomplete |
+| Write without permission from polkit | Stops with a message, nothing written |
+| Format as FAT32, exFAT and ext4, each with GPT and MBR | Each one mounts and accepts files |
+| Format as NTFS without `mkfs.ntfs` | Reports the missing program before erasing anything |
+| Make a Windows 11 Enterprise 25H2 evaluation stick | Setup starts in UEFI mode |
+| Split its 6.2 GB `install.wim` | `wimlib-imagex verify` passes. Microsoft's DISM reads it in Windows Setup |
+| Skip the hardware checks | Setup applies the registry settings on a machine without a TPM |
+
+## Not tested yet
+
+- A complete Windows installation, including the local account, privacy, offline and BitLocker options
+- Formatting as NTFS
+- Windows 10, and Windows on ARM
+- Secure Boot
+- Memory cards in built-in card readers
+
+If you try one of these, please [report how it went](https://github.com/BloodshedRomance/stickwright/issues), including your distribution, the image and the text from the **Log** button.

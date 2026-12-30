@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stickwright"
+description = "Write bootable USB sticks from Linux, with a simple window"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["usb", "iso", "bootable", "windows", "udisks2"]
+dependencies = ["jeepney>=0.8"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.5"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+stickwright = "stickwright.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/BloodshedRomance/stickwright"
+Issues = "https://github.com/BloodshedRomance/stickwright/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "stickwright.__version__" }
+
+[tool.setuptools.package-data]
+stickwright = ["*.svg"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = ["SIM105", "SIM115"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
