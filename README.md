@@ -1,4 +1,4 @@
-![Rufina: from ISO to USB](docs/social.png)
+![Rufina: boot made simple, on Linux](docs/social.png)
 
 # Rufina
 

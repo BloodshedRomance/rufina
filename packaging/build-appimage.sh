@@ -42,7 +42,7 @@ ldconfig="$(command -v ldconfig || echo /sbin/ldconfig)"
 "$py" -m pip install --quiet --disable-pip-version-check --target "$work/tools" patchelf
 for lib in libxcb-{cursor,icccm,image,keysyms,render-util,util,randr,render,shape,shm,sync,xfixes,xkb} \
   libxkbcommon libxkbcommon-x11; do
-  found="$("$ldconfig" -p | awk -v lib="$lib.so." 'index($1, lib) == 1 && /x86-64/ {print $NF; exit}')"
+  found="$("$ldconfig" -p | awk -v lib="$lib.so." 'index($1, lib) == 1 && /x86-64/ && !n++ {print $NF}')"
   [ -n "$found" ] || { echo "$lib not found" >&2; exit 1; }
   cp -L "$found" "$qt/Qt/lib/"
   # They depend on each other, and must not rely on copies in the system.
