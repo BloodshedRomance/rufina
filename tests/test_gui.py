@@ -70,3 +70,20 @@ def test_windows_dialog(window):
     dialog._accept()
     assert dialog.result() == 1
     assert dialog.options().local_user == "ann"
+
+
+def test_wrapped_text_is_not_cut_off(window):
+    window.show()
+    QtWidgets.QApplication.processEvents()
+    window.image = raw()
+    window.image.warning = "A long warning about this image. " * 12
+    window._update()
+    dialog = gui.WindowsDialog(window)
+    dialog.show()
+    QtWidgets.QApplication.processEvents()
+    label = window.image_label
+    assert label.height() >= label.heightForWidth(label.width())
+    for label in dialog.findChildren(QtWidgets.QLabel):
+        if label.isVisible():
+            assert label.height() >= label.heightForWidth(label.width())
+    dialog.close()

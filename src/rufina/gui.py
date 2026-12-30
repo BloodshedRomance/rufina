@@ -148,6 +148,11 @@ class WindowsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self.user_on.toggled.connect(self.user.setEnabled)
+        self.setMinimumWidth(460)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        _fit_height(self, self)
 
     def options(self) -> unattend.WindowsOptions:
         return unattend.WindowsOptions(
@@ -166,6 +171,7 @@ class WindowsDialog(QDialog):
         if problem:
             self.problem.setText(problem)
             self.problem.show()
+            _fit_height(self, self)
             self.user.setFocus()
         else:
             self.accept()
@@ -323,6 +329,8 @@ class MainWindow(QMainWindow):
             self.image_label.setText("Choose an image, or drop one on this window.")
         else:
             self.image_label.setText(self._image_text(self.image))
+        if self.isVisible():
+            _fit_height(self, self.centralWidget())
 
     @staticmethod
     def _image_text(image: ImageInfo) -> str:
@@ -604,6 +612,10 @@ class MainWindow(QMainWindow):
         else:
             self.close()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        _fit_height(self, self.centralWidget())
+
     def closeEvent(self, event) -> None:
         if self.worker:
             if self._busy == "write" and not self._closing:
@@ -623,6 +635,15 @@ class MainWindow(QMainWindow):
                 return
         self.watcher.stop()
         event.accept()
+
+
+def _fit_height(window: QWidget, content: QWidget) -> None:
+    """Grow a window so that wrapped text isn't cut off; Qt doesn't do this for top levels."""
+    layout = content.layout()
+    layout.activate()
+    missing = layout.totalHeightForWidth(content.width()) - content.height()
+    if missing > 0:
+        window.resize(window.width(), window.height() + missing)
 
 
 def _wrap(layout) -> QWidget:

@@ -1,6 +1,6 @@
 # What has been tested
 
-Version 0.1.0, December 2026. These tests ran in virtual machines with emulated USB sticks, on Arch Linux with UDisks2. **It hasn't been tried on physical sticks yet.**
+December 2026, version 0.1.0 unless noted. These tests ran in virtual machines with emulated USB sticks, on Arch Linux with UDisks2. **It hasn't been tried on physical sticks yet.**
 
 | Test | Result |
 | --- | --- |
@@ -12,6 +12,8 @@ Version 0.1.0, December 2026. These tests ran in virtual machines with emulated 
 | Make a Windows 11 Enterprise 25H2 evaluation stick | Setup starts in UEFI mode |
 | Split its 6.2 GB `install.wim` | `wimlib-imagex verify` passes. Microsoft's DISM reads it in Windows Setup |
 | Skip the hardware checks | Setup applies the registry settings on a machine without a TPM |
+| Start the 0.1.1 AppImage | Starts on Arch-based CachyOS (Wayland and X11) and Ubuntu 22.04 (X11) |
+| Install, start and remove with the installer script | Works on CachyOS and Ubuntu 24.04 |
 
 ## Not tested yet
 

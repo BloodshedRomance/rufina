@@ -6,7 +6,7 @@ Write bootable USB sticks from Linux, in one simple window.
 
 If you miss [Rufus](https://rufus.ie) on Linux, this is for you. Pick a stick, pick an image, press Start.
 
-![The main window](docs/main.png)
+<img src="docs/main.png" width="430" alt="The main window, ready to make a Windows 11 stick">
 
 ## What it does
 
@@ -15,6 +15,7 @@ If you miss [Rufus](https://rufus.ie) on Linux, this is for you. Pick a stick, p
 - **Adjusts Windows setup** if you want: skip the TPM and Secure Boot checks, use a local account, turn off data collection, prevent automatic drive encryption
 - **Verifies** the stick by reading everything back
 - **Formats sticks** as FAT32, exFAT, NTFS or ext4, with GPT or MBR
+- **Follows your desktop's** light or dark theme
 - **Checks downloads** with MD5, SHA-1, SHA-256 and SHA-512
 
 It never runs as root. [UDisks2](https://github.com/storaged-project/udisks), which most Linux desktops already use to mount USB sticks, does the disk work, and your desktop asks for your password when it's needed.
@@ -69,7 +70,7 @@ To update, download the newer file. To uninstall, delete the AppImage (run it wi
 2. Press **Select**, or drop an image on the window.
 3. Press **Start**. For a Windows ISO, choose any setup options you want.
 
-   ![Windows setup options](docs/windows-options.png)
+   <img src="docs/windows-options.png" width="430" alt="Windows setup options">
 4. Check the drive name in the warning, then confirm. **Everything on the stick is erased.**
 
 Wait for "Done" before you unplug it. To make a used stick ordinary again, set **Boot from** to "Nothing, only format the stick".
