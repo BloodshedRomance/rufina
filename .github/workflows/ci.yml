@@ -49,7 +49,11 @@ jobs:
           sudo apt-get install -y xvfb
           export APPIMAGE_EXTRACT_AND_RUN=1
           dist/Rufina-x86_64.AppImage --version
-          QT_QPA_PLATFORM=xcb timeout 15 xvfb-run -a dist/Rufina-x86_64.AppImage || test $? -eq 124
+          dist/Rufina-x86_64.AppImage --appimage-extract > /dev/null
+          qt=$(echo squashfs-root/python/lib/python3*/site-packages/PySide6/Qt)
+          ldd "$qt"/plugins/platforms/*.so > ldd.txt 2>&1
+          if grep "not found" ldd.txt; then exit 1; fi
+          QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM=xcb timeout 15 xvfb-run -a dist/Rufina-x86_64.AppImage || test $? -eq 124
       - uses: actions/upload-artifact@v5
         with:
           name: appimage
