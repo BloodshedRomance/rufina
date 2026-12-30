@@ -1,4 +1,4 @@
-![Rufina: boot made simple, on Linux](docs/social.png)
+![Rufina: boot made simple, on Linux](docs/banner-dark.png)
 
 # Rufina
 
@@ -6,7 +6,7 @@ Write bootable USB sticks from Linux, in one simple window.
 
 If you miss [Rufus](https://rufus.ie) on Linux, this is for you. Pick a stick, pick an image, press Start.
 
-<img src="docs/main.png" width="430" alt="The main window, ready to make a Windows 11 stick">
+<img src="docs/main-dark.png" width="430" alt="The main window, ready to make a Windows 11 stick">
 
 ## What it does
 
@@ -86,7 +86,7 @@ To update, download the newer file. To uninstall, delete the AppImage (run it wi
 2. Press **Select**, or drop an image on the window.
 3. Press **Start**. For a Windows ISO, choose any setup options you want.
 
-   <img src="docs/windows-options.png" width="430" alt="Windows setup options">
+   <img src="docs/windows-options-dark.png" width="430" alt="Windows setup options">
 4. Check the drive name in the warning, then confirm. **Everything on the stick is erased.**
 
 Wait for "Done" before you unplug it. To make a used stick ordinary again, set **Boot from** to "Nothing, only format the stick".
