@@ -6,7 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from rufina import gui, images  # noqa: E402
-from rufina.udisks import Drive  # noqa: E402
+from rufina.disks import Drive  # noqa: E402
 
 A = Drive("/a", "/dev/zz1", "A", "1", 10**9, True)
 B = Drive("/b", "/dev/zz2", "B", "2", 10**9, True)

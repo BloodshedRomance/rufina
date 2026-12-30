@@ -7,10 +7,11 @@ as root; polkit asks the user for permission when it is needed.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 
 from jeepney import DBusAddress, HeaderFields, MessageType, new_method_call
 from jeepney.io.blocking import open_dbus_connection
+
+from .disks import DiskError, Drive, NotAuthorized, drive_name, human_size
 
 BUS = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
@@ -21,44 +22,15 @@ I_TABLE = BUS + ".PartitionTable"
 I_PART = BUS + ".Partition"
 I_CRYPT = BUS + ".Encrypted"
 I_LOOP = BUS + ".Loop"
-I_SWAP = BUS + ".Swapspace"
+
+GPT_BASIC_DATA = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
+GPT_LINUX = "0fc63daf-8483-4772-8e79-3d69d8477de4"
 
 # Anything mounted here belongs to the running system. Other places
 # (/run/media, /media, /mnt, ...) are where people mount their own sticks.
 SYSTEM_MOUNTS = ("/boot", "/efi", "/usr", "/var", "/home", "/etc", "/opt", "/srv", "/nix",
                  "/root", "/tmp", "/sysroot", "/ostree", "/run/archiso", "/run/live",
                  "/run/initramfs", "/cdrom", "/iso")  # fmt: skip
-
-
-class DiskError(Exception):
-    pass
-
-
-class NotAuthorized(DiskError):
-    pass
-
-
-@dataclass(frozen=True)
-class Drive:
-    block: str  # UDisks object path of the whole disk
-    device: str  # /dev/sdX
-    name: str
-    serial: str
-    size: int
-    removable: bool  # False for USB hard drives and SSDs
-    contents: tuple[str, ...] = field(default=(), compare=False)
-
-    @property
-    def title(self) -> str:
-        return f"{self.name} ({human_size(self.size)}) [{self.device}]"
-
-
-def human_size(n: float) -> str:
-    for unit in ("bytes", "KB", "MB", "GB"):
-        if n < 1000:
-            return f"{n:.0f} {unit}" if unit == "bytes" or n >= 100 else f"{n:.1f} {unit}"
-        n /= 1000
-    return f"{n:.1f} TB"
 
 
 def is_system_mount(path: str) -> bool:
@@ -130,7 +102,7 @@ class UDisks:
                 continue
             if self._used_by_system(tree, path, swaps):
                 continue
-            name = _drive_name(drive["Vendor"], drive["Model"])
+            name = drive_name(drive["Vendor"], drive["Model"])
             found.append(
                 Drive(path, _path(block["Device"]), name, drive["Serial"], block["Size"],
                       removable, _contents(tree, path))
@@ -201,13 +173,15 @@ class UDisks:
         fd = self.call(block, I_BLOCK, "OpenDevice", "sa{sv}", ("rw", options))
         return fd.to_raw_fd()
 
-    def create_table(self, block: str, scheme: str) -> None:
-        self.call(block, I_BLOCK, "Format", "sa{sv}", (scheme, {}))
-
-    def create_partition(self, block: str, part_type: str, fs: str, label: str) -> str:
+    def format(self, block: str, scheme: str, fs: str, label: str) -> str:
         """Fill the disk with one formatted partition and return its object path."""
+        self.call(block, I_BLOCK, "Format", "sa{sv}", (scheme, {}))
+        if scheme == "gpt":
+            part_type = GPT_LINUX if fs == "ext4" else GPT_BASIC_DATA
+        else:
+            part_type = {"vfat": "0x0c", "ext4": "0x83"}.get(fs, "0x07")
         options = {"label": ("s", label)}
-        if fs in ("ext4", "btrfs", "xfs"):
+        if fs == "ext4":
             options["take-ownership"] = ("b", True)
         return self.call(
             block, I_TABLE, "CreatePartitionAndFormat", "ttssa{sv}sa{sv}",
@@ -220,19 +194,14 @@ class UDisks:
     def unmount(self, block: str) -> None:
         self.call(block, I_FS, "Unmount", "a{sv}", ({},))
 
-    def rescan(self, block: str) -> None:
+    def finish(self, block: str) -> None:
+        """Make the system notice what was written."""
         self.call(block, I_BLOCK, "Rescan", "a{sv}", ({},))
 
     def can_format(self, fs: str) -> tuple[bool, str]:
         """Return whether UDisks can create fs, and the missing program if not."""
         ok, missing = self.call(ROOT + "/Manager", BUS + ".Manager", "CanFormat", "s", (fs,))
         return ok, missing
-
-
-def _drive_name(vendor: str, model: str) -> str:
-    if model.lower().startswith(vendor.lower()):
-        return model.strip() or "USB drive"
-    return f"{vendor} {model}".strip()
 
 
 def _contents(tree: dict, disk: str) -> tuple[str, ...]:

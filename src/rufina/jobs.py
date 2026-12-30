@@ -7,10 +7,10 @@ import os
 import threading
 from collections.abc import Callable
 
-from . import unattend, wim
+from . import lowlevel, unattend, wim
+from .disks import DiskError, Drive, human_size
 from .images import CHUNK, ImageInfo, ImageStream, Mode
 from .udf import UdfFile, UdfImage
-from .udisks import DiskError, Drive, UDisks, human_size
 
 SYNC_EVERY = 64 << 20
 GPT_TAIL = 1 << 20
@@ -21,8 +21,6 @@ FILESYSTEMS = {
     "ntfs": ("NTFS", 32),
     "ext4": ("ext4", 16),
 }
-GPT_BASIC_DATA = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
-GPT_LINUX = "0fc63daf-8483-4772-8e79-3d69d8477de4"
 SCHEMES = {"gpt": "GPT", "dos": "MBR"}
 
 
@@ -74,7 +72,7 @@ class _Writer:
         self.done += len(data)
         self._dirty += len(data)
         if self._dirty >= SYNC_EVERY:
-            os.fdatasync(self.fd)
+            lowlevel.flush_data(self.fd)
             self._dirty = 0
 
 
@@ -87,7 +85,7 @@ def clean_label(text: str, fs: str) -> str:
 
 
 def run(
-    udisks: UDisks,
+    disks,
     drive: Drive,
     image: ImageInfo,
     job: Job,
@@ -98,10 +96,10 @@ def run(
     options: unattend.WindowsOptions | None = None,
 ) -> None:
     if image.mode is Mode.RAW:
-        write_raw(udisks, drive, image, job, verify=verify)
+        write_raw(disks, drive, image, job, verify=verify)
     else:
         write_files(
-            udisks, drive, image, job,
+            disks, drive, image, job,
             scheme=scheme, label=label, verify=verify, options=options,
         )  # fmt: skip
 
@@ -109,31 +107,28 @@ def run(
 # -- raw images
 
 
-def write_raw(
-    udisks: UDisks, drive: Drive, image: ImageInfo, job: Job, *, verify: bool = True
-) -> None:
+def write_raw(disks, drive: Drive, image: ImageInfo, job: Job, *, verify: bool = True) -> None:
     if image.size is not None and image.size > drive.size:
         raise JobError(
             f"The image needs {human_size(image.size)} but the stick has {human_size(drive.size)}."
         )
     with ImageStream(image.path) as stream:
-        udisks.recheck(drive)
-        udisks.release(drive)
+        disks.recheck(drive)
+        disks.release(drive)
         job.check()
         job.log(f"Opening {drive.device}")
-        fd = udisks.open_exclusive(drive.block)
+        fd = disks.open_exclusive(drive.block)
         try:
             size, digest = _copy_raw(stream, fd, drive.size, image.file_size, job)
-            job.log(f"Wrote {human_size(size)}, SHA-256 {digest}")
             if verify:
                 _verify_raw(fd, size, digest, job)
         finally:
             os.close(fd)
-    udisks.rescan(drive.block)
+    disks.finish(drive.block)
 
 
 def _copy_raw(stream, fd: int, capacity: int, file_size: int, job: Job) -> tuple[int, str]:
-    actual = os.lseek(fd, 0, os.SEEK_END)
+    actual = lowlevel.device_size(fd)
     if actual != capacity:
         raise JobError("The device changed size. Nothing was written.")
     # Remove a stale backup GPT, which could resurrect the old partitions.
@@ -141,7 +136,7 @@ def _copy_raw(stream, fd: int, capacity: int, file_size: int, job: Job) -> tuple
     os.write(fd, bytes(min(GPT_TAIL, capacity)))
     os.lseek(fd, 0, os.SEEK_SET)
 
-    writer, sha = _Writer(fd), hashlib.sha256()
+    writer, sha, padding = _Writer(fd), hashlib.sha256(), b""
     while True:
         job.check()
         data = stream.read(CHUNK)
@@ -149,17 +144,21 @@ def _copy_raw(stream, fd: int, capacity: int, file_size: int, job: Job) -> tuple
             break
         if writer.done + len(data) > capacity:
             raise JobError("The unpacked image is larger than the stick.")
-        writer.write(data)
+        # macOS only transfers whole sectors, so round the last chunk up.
+        padding = bytes(min(-len(data) % 4096, capacity - writer.done - len(data)))
+        writer.write(data + padding)
         sha.update(data)
         job.progress("Writing", stream.position, file_size)
+    job.log(f"Wrote {human_size(writer.done)}, SHA-256 {sha.hexdigest()}")
+    sha.update(padding)
     job.progress("Flushing", 0, 0)
-    os.fsync(fd)
+    lowlevel.flush(fd)
     return writer.done, sha.hexdigest()
 
 
 def _verify_raw(fd: int, size: int, digest: str, job: Job) -> None:
     # Drop cached pages so that the data really comes from the stick.
-    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+    lowlevel.drop_cache(fd)
     os.lseek(fd, 0, os.SEEK_SET)
     if _hash_fd(fd, size, job, 0, size) != digest:
         raise JobError(
@@ -185,38 +184,29 @@ def _hash_fd(fd: int, size: int, job: Job, base: int, total: int) -> str:
 # -- formatting
 
 
-def _prepare(udisks: UDisks, drive: Drive, scheme: str, fs: str, label: str, job: Job) -> str:
-    ok, missing = udisks.can_format(fs)
+def _prepare(disks, drive: Drive, scheme: str, fs: str, label: str, job: Job) -> str:
+    ok, missing = disks.can_format(fs)
     if not ok:
         name = FILESYSTEMS[fs][0]
         raise JobError(f"Cannot create {name}: {missing or 'a required program'} is not installed.")
     label = clean_label(label, fs)
-    udisks.recheck(drive)
-    udisks.release(drive)
+    disks.recheck(drive)
+    disks.release(drive)
     job.check()
-    job.progress("Partitioning", 0, 0)
-    job.log(f"Creating the partition table on {drive.device}: {SCHEMES[scheme]}")
-    udisks.create_table(drive.block, scheme)
-    if scheme == "gpt":
-        part_type = GPT_LINUX if fs == "ext4" else GPT_BASIC_DATA
-    else:
-        part_type = {"vfat": "0x0c", "ext4": "0x83"}.get(fs, "0x07")
     job.progress("Formatting", 0, 0)
-    job.log(f"Formatting the partition as {FILESYSTEMS[fs][0]}")
-    return udisks.create_partition(drive.block, part_type, fs, label)
+    job.log(f"Formatting {drive.device}: {SCHEMES[scheme]}, {FILESYSTEMS[fs][0]}")
+    return disks.format(drive.block, scheme, fs, label)
 
 
-def format_drive(
-    udisks: UDisks, drive: Drive, job: Job, *, scheme: str, fs: str, label: str = ""
-) -> None:
-    _prepare(udisks, drive, scheme, fs, label, job)
+def format_drive(disks, drive: Drive, job: Job, *, scheme: str, fs: str, label: str = "") -> None:
+    _prepare(disks, drive, scheme, fs, label, job)
 
 
 # -- installers copied file by file
 
 
 def write_files(
-    udisks: UDisks,
+    disks,
     drive: Drive,
     image: ImageInfo,
     job: Job,
@@ -242,8 +232,8 @@ def write_files(
                 f"the selected one has {human_size(drive.size)}."
             )
 
-        partition = _prepare(udisks, drive, scheme, "vfat", label or image.label, job)
-        target = udisks.mount(partition)
+        partition = _prepare(disks, drive, scheme, "vfat", label or image.label, job)
+        target = disks.mount(partition)
         job.log(f"Copying {len(plan)} files to {target}")
         try:
             for name in udf.dirs:
@@ -251,12 +241,12 @@ def write_files(
             copy_plan(plan, target, total, job, verify)
         except BaseException:
             try:
-                udisks.unmount(partition)
+                disks.unmount(partition)
             except DiskError:
                 pass  # the original error matters more
             raise
         job.progress("Flushing", 0, 0)
-        udisks.unmount(partition)
+        disks.unmount(partition)
 
 
 Plan = list[tuple[str, int, Callable]]
@@ -299,6 +289,7 @@ def copy_plan(plan: Plan, target: str, total: int, job: Job, verify: bool) -> No
         sha = hashlib.sha256()
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0o644)
         try:
+            lowlevel.bypass_cache(fd)
             writer = _Writer(fd)
             for data in chunks():
                 job.check()
@@ -308,25 +299,21 @@ def copy_plan(plan: Plan, target: str, total: int, job: Job, verify: bool) -> No
             if writer.done != size:
                 raise JobError(f"{name}: expected {size} bytes, got {writer.done}")
             if size >= CHUNK:
-                os.fsync(fd)
+                lowlevel.flush(fd)
         finally:
             os.close(fd)
         hashes[name] = sha.hexdigest()
         done += size
     job.progress("Flushing", 0, 0)
-    fd = os.open(target, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    lowlevel.flush_folder(target)
     if not verify:
         return
     done = 0
     for name, size, _ in plan:
         fd = os.open(os.path.join(target, name), os.O_RDONLY | os.O_CLOEXEC)
         try:
-            os.fsync(fd)
-            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            lowlevel.flush(fd)
+            lowlevel.drop_cache(fd)
             if _hash_fd(fd, size, job, done, total) != hashes[name]:
                 raise JobError(f"Verification failed: {name} differs on the stick.")
         finally:

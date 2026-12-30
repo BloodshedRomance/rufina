@@ -31,9 +31,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, images, jobs, unattend
+from . import __version__, images, jobs, lowlevel, unattend
+from .disks import DiskError, Drive, filesystems, human_size, open_disks
 from .images import ImageInfo, Mode
-from .udisks import DiskError, Drive, UDisks, human_size
 
 ICON = os.path.join(os.path.dirname(__file__), "rufina.svg")
 POLL_SECONDS = 2
@@ -62,19 +62,19 @@ class DriveWatcher(QThread):
         self.wait()
 
     def run(self) -> None:
-        udisks = None
+        disks = None
         while not self._stop:
             self._wake.clear()
             if not self.paused:
                 try:
-                    udisks = udisks or UDisks()
-                    self.changed.emit(udisks.drives(self.hard_drives))
+                    disks = disks or open_disks()
+                    self.changed.emit(disks.drives(self.hard_drives))
                 except (DiskError, OSError) as exc:
                     self.failed.emit(str(exc))
-                    udisks = None
+                    disks = None
             self._wake.wait(POLL_SECONDS)
-        if udisks:
-            udisks.close()
+        if disks:
+            disks.close()
 
 
 class Worker(QThread):
@@ -199,7 +199,7 @@ class MainWindow(QMainWindow):
         self.image: ImageInfo | None = None
         self.worker: Worker | None = None
         self._busy = ""  # "", "read" (harmless) or "write"
-        self._inhibitor: int | None = None
+        self._awake = None
         self._phase_start = ("", 0.0, 0)
         self._label_edited = False
         self._closing = False
@@ -221,7 +221,7 @@ class MainWindow(QMainWindow):
         outer = QVBoxLayout(root)
 
         box = QGroupBox("Drive")
-        form = QFormLayout(box)
+        form = _form(box)
         self.drive_box = QComboBox()
         self.drive_box.setMinimumContentsLength(38)
         self.drive_box.setSizeAdjustPolicy(
@@ -250,14 +250,18 @@ class MainWindow(QMainWindow):
         outer.addWidget(box)
 
         box = QGroupBox("Format")
-        form = QFormLayout(box)
+        form = _form(box)
         self.scheme_box = QComboBox()
         self.scheme_box.addItem("GPT", "gpt")
         self.scheme_box.addItem("MBR", "dos")
+        if sys.platform == "darwin":
+            # diskutil adds an empty EFI partition to GPT disks, which can confuse
+            # firmware looking for the installer. MBR gives a single partition.
+            self.scheme_box.setCurrentIndex(1)
         form.addRow("&Partition scheme:", self.scheme_box)
         self.fs_box = QComboBox()
-        for key, (name, _) in jobs.FILESYSTEMS.items():
-            self.fs_box.addItem(name, key)
+        for key in filesystems():
+            self.fs_box.addItem(jobs.FILESYSTEMS[key][0], key)
         form.addRow("&File system:", self.fs_box)
         self.label_edit = QLineEdit()
         self.label_edit.setMaxLength(32)
@@ -280,9 +284,10 @@ class MainWindow(QMainWindow):
         outer.addStretch(1)
 
         row = QHBoxLayout()
-        self.sums_button = QToolButton(text="Checksums")
-        self.log_button = QToolButton(text="Log")
-        self.about_button = QToolButton(text="About")
+        small = QPushButton if sys.platform == "darwin" else QToolButton
+        self.sums_button = small(text="Checksums")
+        self.log_button = small(text="Log")
+        self.about_button = small(text="About")
         for button in (self.sums_button, self.log_button, self.about_button):
             row.addWidget(button)
         row.addStretch(1)
@@ -442,11 +447,11 @@ class MainWindow(QMainWindow):
         label, verify = self.label_edit.text(), self.verify.isChecked()
 
         def work(job: jobs.Job) -> None:
-            with UDisks() as udisks:
+            with open_disks() as disks:
                 if formatting:
-                    jobs.format_drive(udisks, drive, job, scheme=scheme, fs=fs, label=label)
+                    jobs.format_drive(disks, drive, job, scheme=scheme, fs=fs, label=label)
                 else:
-                    jobs.run(udisks, drive, image, job, scheme=scheme, label=label,
+                    jobs.run(disks, drive, image, job, scheme=scheme, label=label,
                              verify=verify, options=options)  # fmt: skip
 
         what = "Formatting" if formatting else f"Writing {image.path} to"
@@ -473,6 +478,8 @@ class MainWindow(QMainWindow):
         self.bar.setValue(1 if outcome == "ok" else 0)
         if outcome == "ok":
             text = "Done. You can unplug the stick."
+            if sys.platform == "darwin":
+                text += " If macOS says it can't read the disk, choose Eject or Ignore."
         elif outcome == "cancelled":
             text = "Cancelled. The stick may be incomplete; write or format it again before use."
         else:
@@ -538,7 +545,7 @@ class MainWindow(QMainWindow):
             self,
             "About Rufina",
             f"<h3>Rufina {__version__}</h3>"
-            "<p>Write bootable USB sticks from Linux.</p>"
+            "<p>Write bootable USB sticks from Linux and macOS.</p>"
             "<p>Free software under the GNU GPL, version 3 or later.<br>"
             '<a href="https://github.com/BloodshedRomance/rufina">'
             "github.com/BloodshedRomance/rufina</a></p>"
@@ -560,7 +567,7 @@ class MainWindow(QMainWindow):
         self.bar.setRange(0, 0)
         self._phase_start = ("", 0.0, 0)
         if kind == "write":
-            self._inhibitor = _inhibit_sleep()
+            self._awake = lowlevel.keep_awake()
         worker = self.worker = Worker(work, self)
         worker.progress.connect(self._show_progress)
         worker.log.connect(self.logs.add)
@@ -571,9 +578,9 @@ class MainWindow(QMainWindow):
             self.worker = None
             self._busy = ""
             self.watcher.paused = False
-            if self._inhibitor is not None:
-                os.close(self._inhibitor)
-                self._inhibitor = None
+            if self._awake:
+                self._awake()
+                self._awake = None
             if self._closing:
                 self.close()
                 return
@@ -646,32 +653,18 @@ def _fit_height(window: QWidget, content: QWidget) -> None:
         window.resize(window.width(), window.height() + missing)
 
 
+def _form(parent: QWidget) -> QFormLayout:
+    form = QFormLayout(parent)
+    # macOS would otherwise keep the fields narrow.
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    return form
+
+
 def _wrap(layout) -> QWidget:
     widget = QWidget()
     layout.setContentsMargins(0, 0, 0, 0)
     widget.setLayout(layout)
     return widget
-
-
-def _inhibit_sleep() -> int | None:
-    """Keep the computer awake while the returned descriptor is open."""
-    from jeepney import DBusAddress, MessageType, new_method_call
-    from jeepney.io.blocking import open_dbus_connection
-
-    address = DBusAddress(
-        "/org/freedesktop/login1", "org.freedesktop.login1", "org.freedesktop.login1.Manager"
-    )
-    args = ("sleep:idle", "Rufina", "Writing a USB stick", "block")
-    try:
-        with open_dbus_connection(bus="SYSTEM", enable_fds=True) as conn:
-            reply = conn.send_and_get_reply(
-                new_method_call(address, "Inhibit", "ssss", args), timeout=5
-            )
-            if reply.header.message_type == MessageType.error:
-                return None
-            return reply.body[0].to_raw_fd()
-    except Exception:  # a nicety: never let it block the actual work
-        return None
 
 
 def main(argv: list[str]) -> int:
@@ -680,7 +673,8 @@ def main(argv: list[str]) -> int:
     app.setOrganizationName("rufina")
     app.setApplicationDisplayName("Rufina")
     app.setDesktopFileName("rufina")
-    app.setWindowIcon(QIcon(ICON))
+    if sys.platform != "darwin":  # the app bundle has its own icon there
+        app.setWindowIcon(QIcon(ICON))
     window = MainWindow()
     window.show()
     if len(argv) > 1:

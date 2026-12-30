@@ -48,12 +48,16 @@ def remove_menu_entry() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        prog="rufina", description="Write bootable USB sticks from Linux."
+        prog="rufina", description="Write bootable USB sticks from Linux and macOS."
     )
     parser.add_argument("image", nargs="?", help="image to open")
     parser.add_argument("--version", action="version", version=f"Rufina {__version__}")
-    parser.add_argument("--add-menu-entry", action="store_true", help="add to the app menu")
-    parser.add_argument("--remove-menu-entry", action="store_true", help="undo --add-menu-entry")
+    parser.set_defaults(add_menu_entry=False, remove_menu_entry=False)
+    if sys.platform != "darwin":
+        parser.add_argument("--add-menu-entry", action="store_true", help="add to the app menu")
+        parser.add_argument(
+            "--remove-menu-entry", action="store_true", help="undo --add-menu-entry"
+        )
     args = parser.parse_args()
     if args.add_menu_entry:
         add_menu_entry()

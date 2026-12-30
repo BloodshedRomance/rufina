@@ -4,7 +4,10 @@
 | --- | --- |
 | `gui.py` | The window. Long work runs in threads |
 | `jobs.py` | The operations: write an image, copy an installer, format |
-| `udisks.py` | UDisks2 over D-Bus, and the rules for which drives are listed |
+| `disks.py` | Picks the disk layer for the system |
+| `udisks.py` | Linux: UDisks2 over D-Bus, and the rules for which drives are listed |
+| `macos.py` | macOS: the same, using `diskutil` and `authopen` |
+| `lowlevel.py` | Flushing, caches and staying awake on each system |
 | `images.py` | Identifies images, unpacks compressed ones, calculates checksums |
 | `udf.py` | Reads the UDF file system inside Windows ISOs |
 | `wim.py` | Splits `install.wim` into parts that fit on FAT32 |
@@ -13,6 +16,8 @@
 ## Permissions
 
 Nothing runs as root. UDisks2 partitions, formats and mounts removable drives, normally without a password. Raw images need `OpenDevice`, which asks polkit for permission and then hands back an open file descriptor. It's opened with `O_EXCL`, so the kernel refuses if any part of the drive is mounted.
+
+On macOS, `diskutil` formats and unmounts. For raw images, Apple's `authopen` asks for permission and hands back an open descriptor in the same way.
 
 ## Linux ISOs and disk images
 
@@ -27,3 +32,5 @@ Windows ISOs have no USB boot data, so their files are copied to a FAT32 partiti
 - The whole copy is planned, and the size checked, before anything is erased.
 
 File names in an image are untrusted. Names that could escape the stick's folder are rejected.
+
+On macOS, MBR is the default for these sticks. `diskutil` adds an empty EFI partition to larger GPT disks, and some firmware may look there instead of in the installer.
