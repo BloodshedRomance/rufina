@@ -32,3 +32,26 @@ jobs:
       - run: QT_QPA_PLATFORM=offscreen timeout 5 ~/.local/bin/rufina || test $? -eq 124
       - run: sh dist/rufina-installer.sh --uninstall
       - run: test ! -e ~/.local/share/rufina-app && test ! -e ~/.local/share/applications/rufina.desktop
+  appimage:
+    runs-on: ubuntu-22.04 # an old release, so the libraries copied from it work widely
+    steps:
+      - uses: actions/checkout@v5
+      - run: >-
+          sudo apt-get update && sudo apt-get install -y xvfb desktop-file-utils binutils file
+          libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1 libxcb-cursor0
+          libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1
+      - run: packaging/build-appimage.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Start it on X11 without the system's xcb helpers
+        run: |
+          sudo apt-get remove -y libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1
+          sudo apt-get install -y xvfb
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          dist/Rufina-x86_64.AppImage --version
+          QT_QPA_PLATFORM=xcb timeout 15 xvfb-run -a dist/Rufina-x86_64.AppImage || test $? -eq 124
+      - uses: actions/upload-artifact@v5
+        with:
+          name: appimage
+          path: dist/Rufina-x86_64.AppImage
+          if-no-files-found: error

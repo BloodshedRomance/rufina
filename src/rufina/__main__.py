@@ -17,9 +17,18 @@ def menu_files() -> tuple[Path, Path]:
     )
 
 
+def launch_command() -> str | None:
+    """The file a menu entry should start: the AppImage we run from, or the command."""
+    image, mounted = os.environ.get("APPIMAGE"), os.environ.get("APPDIR")
+    # Other AppImages pass these variables on, so check that they are about us.
+    if image and mounted and Path(__file__).resolve().is_relative_to(Path(mounted).resolve()):
+        return image
+    return shutil.which("rufina")
+
+
 def add_menu_entry() -> None:
     entry, icon = menu_files()
-    command = shutil.which("rufina")
+    command = launch_command()
     if not command:
         sys.exit("rufina is not on your PATH, so a menu entry would not work.")
     entry.parent.mkdir(parents=True, exist_ok=True)

@@ -22,27 +22,44 @@ It never runs as root. [UDisks2](https://github.com/storaged-project/udisks), wh
 
 ## Install
 
-You need Python 3.11 or newer and UDisks2.
+All versions need UDisks2, which most desktops already have. If yours doesn't, install `udisks2` and `dosfstools`.
 
-On Arch, CachyOS and similar, install [`rufina`](https://aur.archlinux.org/packages/rufina) from the AUR:
+### Portable: one file, nothing to install
+
+Download **Rufina-x86_64.AppImage** from the [latest release](https://github.com/BloodshedRomance/rufina/releases/latest). Allow it to run in your file manager (usually Properties → Permissions → executable), then double-click it. Or in a terminal:
+
+```sh
+chmod +x Rufina-x86_64.AppImage
+./Rufina-x86_64.AppImage
+```
+
+It includes Python and the window toolkit, and works on 64-bit Intel and AMD computers. To add it to your application menu, run it once with `--add-menu-entry`, and keep the file where it is.
+
+### Arch, CachyOS and similar
+
+Install [`rufina`](https://aur.archlinux.org/packages/rufina) from the AUR:
 
 ```sh
 paru -S rufina
 ```
 
-Use `yay` or another AUR helper if you prefer. The package adds Rufina to your application menu.
+Use `yay` or another AUR helper if you prefer.
 
-On other distributions, install `udisks2` and `dosfstools` with your package manager if they're missing. Then download **rufina-installer.sh** from the [latest release](https://github.com/BloodshedRomance/rufina/releases/latest) and run it:
+### Installer for any distribution
+
+Download **rufina-installer.sh** from the [latest release](https://github.com/BloodshedRomance/rufina/releases/latest) and run it:
 
 ```sh
 sh rufina-installer.sh
 ```
 
-It installs Rufina for your user only, without root, and adds it to your application menu. It downloads the window toolkit from PyPI, so you need to be online. On Debian and Ubuntu it also needs `python3-venv`.
+It installs Rufina for your user only, without root, and adds it to your application menu. You need Python 3.11 or newer and an internet connection. On Debian and Ubuntu it also needs `python3-venv`.
+
+### Everyone
 
 Formatting as NTFS needs `mkfs.ntfs`, from the `ntfsprogs` or `ntfs-3g` package, depending on your distribution.
 
-To update, run the newer installer. To uninstall, remove the `rufina` package, or run `sh rufina-installer.sh --uninstall`.
+To update, download the newer file. To uninstall, delete the AppImage (run it with `--remove-menu-entry` first if you added one), remove the `rufina` package, or run `sh rufina-installer.sh --uninstall`.
 
 ## Use
 

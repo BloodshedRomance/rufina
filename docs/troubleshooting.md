@@ -3,6 +3,9 @@
 **Rufina doesn't open after using the installer.**
 Run `~/.local/bin/rufina` in a terminal to see the reason. If it mentions the "xcb" plugin, install `libxcb-cursor0` (Debian and Ubuntu) or `xcb-util-cursor` (Fedora).
 
+**The AppImage doesn't start.**
+Check that the file is executable, then run it in a terminal to see the reason. If it mentions FUSE, install `fuse3`, or run it with `--appimage-extract-and-run`.
+
 **My stick isn't listed.**
 Run `lsblk`. If the stick is missing there too, try another port. If it's there:
 - External hard drives and SSDs need "Show USB hard drives and SSDs".
