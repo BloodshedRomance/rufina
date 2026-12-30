@@ -1,10 +1,10 @@
 # Troubleshooting
 
 **Rufina doesn't open after using the installer.**
-Run `~/.local/bin/rufina` in a terminal to see the reason. If it mentions the "xcb" plugin, install `libxcb-cursor0` (Debian and Ubuntu) or `xcb-util-cursor` (Fedora).
+Run `~/.local/bin/rufina` in a terminal to see the reason. If it mentions the "xcb" plugin, run `sudo apt install libxcb-cursor0` (Debian, Ubuntu) or `sudo dnf install xcb-util-cursor` (Fedora).
 
 **The AppImage doesn't start.**
-Check that the file is executable, then run it in a terminal to see the reason. If it mentions FUSE, install `fuse3`, or run it with `--appimage-extract-and-run`.
+Check that the file is executable, then run it in a terminal to see the reason. If it mentions FUSE, run `sudo apt install fuse3`, `sudo dnf install fuse3` or `sudo pacman -S fuse3`, or start it with `--appimage-extract-and-run`.
 
 **My stick isn't listed.**
 Run `lsblk`. If the stick is missing there too, try another port. If it's there:
@@ -13,7 +13,7 @@ Run `lsblk`. If the stick is missing there too, try another port. If it's there:
 - Sticks in use by the running system are hidden on purpose.
 
 **"UDisks2 is not running."**
-Install the `udisks2` package. It starts by itself when needed.
+Install it with the [command for your system](../README.md#install). It starts by itself when needed.
 
 **"Permission was not granted", but I never saw a password prompt.**
 Your desktop needs a polkit agent. KDE, GNOME, Cinnamon, Xfce and MATE include one. On a bare window manager, install and start one, such as `lxqt-policykit`.

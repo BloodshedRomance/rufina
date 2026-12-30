@@ -25,7 +25,14 @@ It never runs as root. [UDisks2](https://github.com/storaged-project/udisks), wh
 
 ## Install
 
-All versions need UDisks2, which most desktops already have. If yours doesn't, install `udisks2` and `dosfstools`.
+Pick one of the three below. Rufina uses two system packages, [UDisks2](https://github.com/storaged-project/udisks) and [dosfstools](https://github.com/dosfstools/dosfstools), that most desktops already have. If yours doesn't, or you're not sure, run the command for your system. It's safe to run if they're already there.
+
+| System | Command |
+| --- | --- |
+| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install udisks2 dosfstools` |
+| Fedora | `sudo dnf install udisks2 dosfstools` |
+| openSUSE | `sudo zypper install udisks2 dosfstools` |
+| Arch, CachyOS, Manjaro | Nothing to do with the AUR package. Otherwise `sudo pacman -S --needed udisks2 dosfstools` |
 
 ### Portable: one file, nothing to install
 
@@ -36,7 +43,7 @@ chmod +x Rufina-x86_64.AppImage
 ./Rufina-x86_64.AppImage
 ```
 
-It includes Python and the window toolkit, and works on 64-bit Intel and AMD computers. To add it to your application menu, run it once with `--add-menu-entry`, and keep the file where it is.
+It includes Python and the window toolkit. It works on 64-bit Intel and AMD computers, with a distribution from 2022 or later, such as Ubuntu 22.04, Debian 12 or newer. To add it to your application menu, run it once with `--add-menu-entry`, and keep the file where it is.
 
 ### Arch, CachyOS and similar
 
@@ -56,11 +63,20 @@ Download **rufina-installer.sh** from the [latest release](https://github.com/Bl
 sh rufina-installer.sh
 ```
 
-It installs Rufina for your user only, without root, and adds it to your application menu. You need Python 3.11 or newer and an internet connection. On Debian and Ubuntu it also needs `python3-venv`.
+It installs Rufina for your user only, without root, and adds it to your application menu. You need Python 3.11 or newer and an internet connection. On Debian and Ubuntu, run `sudo apt install python3-venv` first.
 
-### Everyone
+### Optional: NTFS
 
-Formatting as NTFS needs `mkfs.ntfs`, from the `ntfsprogs` or `ntfs-3g` package, depending on your distribution.
+Only needed to format sticks as NTFS. Windows installers don't use it.
+
+| System | Command |
+| --- | --- |
+| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install ntfs-3g` |
+| Fedora | `sudo dnf install ntfsprogs` |
+| openSUSE | `sudo zypper install ntfsprogs` |
+| Arch, CachyOS, Manjaro | `sudo pacman -S --needed ntfsprogs` |
+
+### Update or remove
 
 To update, download the newer file. To uninstall, delete the AppImage (run it with `--remove-menu-entry` first if you added one), remove the `rufina` package, or run `sh rufina-installer.sh --uninstall`.
 
