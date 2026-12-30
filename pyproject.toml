@@ -28,7 +28,7 @@ Issues = "https://github.com/BloodshedRomance/rufina/issues"
 version = { attr = "rufina.__version__" }
 
 [tool.setuptools.package-data]
-rufina = ["*.svg"]
+rufina = ["*.svg", "*.desktop"]
 
 [tool.ruff]
 line-length = 100

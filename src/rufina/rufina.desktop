@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Rufina
+GenericName=Bootable USB Creator
+Comment=Write bootable USB sticks
+Exec=rufina %f
+Icon=rufina
+Terminal=false
+Categories=System;
+Keywords=usb;iso;boot;flash;image;installer;windows;rufus;
+MimeType=application/x-cd-image;application/vnd.efi.iso;application/x-raw-disk-image;
+StartupWMClass=rufina

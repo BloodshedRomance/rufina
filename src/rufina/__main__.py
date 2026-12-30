@@ -8,20 +8,6 @@ from pathlib import Path
 
 from . import __version__
 
-DESKTOP = """[Desktop Entry]
-Type=Application
-Name=Rufina
-GenericName=Bootable USB Creator
-Comment=Write bootable USB sticks
-Exec={command} %f
-Icon=rufina
-Terminal=false
-Categories=System;Utility;
-Keywords=usb;iso;boot;flash;image;installer;windows;rufus;
-MimeType=application/x-cd-image;application/vnd.efi.iso;application/x-raw-disk-image;
-StartupWMClass=rufina
-"""
-
 
 def menu_files() -> tuple[Path, Path]:
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -40,7 +26,8 @@ def add_menu_entry() -> None:
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_name("rufina.svg"), icon)
     quoted = '"' + "".join("\\" + c if c in '"\\`$' else c for c in command) + '"'
-    entry.write_text(DESKTOP.format(command=quoted.replace("%", "%%")))
+    text = Path(__file__).with_name("rufina.desktop").read_text()
+    entry.write_text(text.replace("Exec=rufina", "Exec=" + quoted.replace("%", "%%")))
     print(f"Added {entry}")
 
 

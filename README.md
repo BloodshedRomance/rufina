@@ -24,13 +24,13 @@ It never runs as root. [UDisks2](https://github.com/storaged-project/udisks), wh
 
 You need Python 3.11 or newer and UDisks2.
 
-On Arch, CachyOS and similar:
+On Arch, CachyOS and similar, install [`rufina`](https://aur.archlinux.org/packages/rufina) from the AUR:
 
 ```sh
-sudo pacman -S --needed python-pipx pyside6 udisks2 dosfstools exfatprogs
-pipx install --system-site-packages git+https://github.com/BloodshedRomance/rufina
-rufina --add-menu-entry
+paru -S rufina
 ```
+
+Use `yay` or another AUR helper if you prefer. The package adds Rufina to your application menu.
 
 On other distributions, install `pipx`, `udisks2` and `dosfstools` with your package manager, then let pipx fetch the window toolkit:
 
@@ -43,7 +43,7 @@ If the `rufina` command isn't found, run `pipx ensurepath` and open a new termin
 
 Formatting as NTFS also needs `mkfs.ntfs`, from the `ntfs-3g` or `ntfsprogs` package.
 
-To uninstall, run `rufina --remove-menu-entry` and then `pipx uninstall rufina`.
+To uninstall, remove the `rufina` package, or if you used pipx, run `rufina --remove-menu-entry` and then `pipx uninstall rufina`.
 
 ## Use
 
