@@ -2,7 +2,7 @@
 
 import pytest
 
-from rufina import udisks
+from rufina import disks, udisks
 from rufina.udisks import I_BLOCK, I_DRIVE, I_FS, I_PART, DiskError, UDisks
 
 
@@ -83,6 +83,6 @@ def test_recheck_notices_a_swapped_stick(listed):
 
 
 def test_drive_names():
-    assert udisks._drive_name("QEMU", "QEMU HARDDISK") == "QEMU HARDDISK"
-    assert udisks._drive_name("SanDisk", "Ultra") == "SanDisk Ultra"
-    assert udisks._drive_name("", "") == "USB drive"
+    assert disks.drive_name("QEMU", "QEMU HARDDISK") == "QEMU HARDDISK"
+    assert disks.drive_name("SanDisk", "Ultra") == "SanDisk Ultra"
+    assert disks.drive_name("", "") == "USB drive"

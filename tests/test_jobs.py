@@ -3,9 +3,9 @@ import os
 
 import pytest
 
-from rufina import images, jobs, wim
+from rufina import images, jobs, lowlevel, wim
+from rufina.disks import Drive
 from rufina.udf import UdfImage
-from rufina.udisks import Drive
 from rufina.unattend import WindowsOptions
 
 SIZE = 32 << 20
@@ -34,11 +34,8 @@ class FakeUDisks:
     def can_format(self, fs):
         return (fs != "ntfs", "mkfs.ntfs" if fs == "ntfs" else "")
 
-    def create_table(self, block, scheme):
-        self.calls.append(("table", scheme))
-
-    def create_partition(self, block, part_type, fs, label):
-        self.calls.append((part_type, fs, label))
+    def format(self, block, scheme, fs, label):
+        self.calls.append((scheme, fs, label))
         return "/p"
 
     def mount(self, block):
@@ -47,8 +44,8 @@ class FakeUDisks:
     def unmount(self, block):
         self.calls.append("unmount")
 
-    def rescan(self, block):
-        self.calls.append("rescan")
+    def finish(self, block):
+        self.calls.append("finish")
 
 
 @pytest.fixture
@@ -72,7 +69,7 @@ def test_raw_write(fake, tmp_path):
     disk = fake.disk.read_bytes()
     assert disk[:9_000_000] == (tmp_path / "x.img").read_bytes()
     assert disk[-jobs.GPT_TAIL :] == bytes(jobs.GPT_TAIL)  # stale backup GPT is gone
-    assert fake.calls == ["recheck", "release", "open", "rescan"]
+    assert fake.calls == ["recheck", "release", "open", "finish"]
 
 
 def test_too_large_touches_nothing(fake, tmp_path):
@@ -82,13 +79,13 @@ def test_too_large_touches_nothing(fake, tmp_path):
 
 
 def test_verify_catches_corruption(fake, tmp_path, monkeypatch):
-    fsync = os.fsync
+    flush = lowlevel.flush
 
     def corrupt(fd):
-        fsync(fd)
+        flush(fd)
         os.pwrite(fd, b"oops", 5_000_000)
 
-    monkeypatch.setattr(jobs.os, "fsync", corrupt)
+    monkeypatch.setattr(lowlevel, "flush", corrupt)
     with pytest.raises(jobs.JobError, match="Verification failed"):
         jobs.run(fake, drive(), image(tmp_path), jobs.Job())
 
@@ -109,7 +106,7 @@ def test_missing_mkfs_is_reported_before_erasing(fake):
 
 def test_format(fake):
     jobs.format_drive(fake, drive(), jobs.Job(), scheme="dos", fs="vfat", label="my stick: é!")
-    assert fake.calls[2:] == [("table", "dos"), ("0x0c", "vfat", "MY STICK_ _")]
+    assert fake.calls[2:] == [("dos", "vfat", "MY STICK_ _")]
 
 
 def test_windows_copy(fake, make_udf):
@@ -155,3 +152,13 @@ def test_hash_matches_hashlib(tmp_path):
     fd = os.open(path, os.O_RDONLY)
     assert jobs._hash_fd(fd, 100, jobs.Job(), 0, 100) == hashlib.sha256(b"q" * 100).hexdigest()
     os.close(fd)
+
+
+def test_odd_sizes_are_rounded_up_to_whole_sectors(fake, tmp_path):
+    lines = []
+    info = image(tmp_path, 5_000_001)
+    jobs.run(fake, drive(), info, jobs.Job(log=lines.append))
+    data = (tmp_path / "x.img").read_bytes()
+    assert fake.disk.read_bytes()[:5_001_216] == data + bytes(1215)
+    assert hashlib.sha256(data).hexdigest() in lines[1]  # of the image, for comparing
+    assert "Verified" in lines[-1]

@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rufina"
-description = "Write bootable USB sticks from Linux, with a simple window"
+description = "Write bootable USB sticks from Linux and macOS, with a simple window"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 keywords = ["usb", "iso", "bootable", "windows", "udisks2"]
-dependencies = ["jeepney>=0.8"]
+dependencies = ["jeepney>=0.8; sys_platform == 'linux'"]
 dynamic = ["version"]
 
 [project.optional-dependencies]

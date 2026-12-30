@@ -59,3 +59,56 @@ jobs:
           name: appimage
           path: dist/Rufina-x86_64.AppImage
           if-no-files-found: error
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: brew install --quiet cdrtools wimlib
+      - run: pip install -e ".[gui,dev]"
+      - run: pytest -ra
+      - name: Write to disk images
+        run: |
+          url=https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-standard-3.25.1-x86_64.iso
+          curl -fsSLo hybrid.iso "$url"
+          echo "13057c3b790989a1a37a7543818545152a78d6eb7e90c8cbe7b48e98fc19fbc9  hybrid.iso" | shasum -a 256 -c
+          mkdir tree out
+          tar -xf hybrid.iso -C tree
+          chmod -R u+w tree
+          mkisofs -quiet -udf -V UEFITEST -o uefi.iso tree
+          python tests/mac_e2e.py hybrid.iso uefi.iso out
+      - run: packaging/build-macos.sh
+      - name: Start the app from the disk image
+        run: |
+          hdiutil attach -quiet -mountpoint /tmp/dmg dist/*.dmg
+          cp -R /tmp/dmg/Rufina.app /tmp/
+          hdiutil detach -quiet /tmp/dmg
+          /tmp/Rufina.app/Contents/MacOS/Rufina --version
+          open /tmp/Rufina.app
+          sleep 12
+          pgrep -lf Rufina.app
+          screencapture -x screen.png || true
+      - if: always()
+        run: cd out && zip -q ../sticks.zip files-*.img raw.img || true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ${{ matrix.runner }}
+          path: |
+            dist/*.dmg
+            screen.png
+      - uses: actions/upload-artifact@v5
+        if: always() && matrix.runner == 'macos-15'
+        with:
+          name: mac-sticks
+          retention-days: 3
+          path: sticks.zip
