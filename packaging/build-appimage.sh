@@ -39,9 +39,14 @@ find "$qt/Qt/plugins/platforms" -type f ! -name '*xcb*' ! -name '*wayland*' ! -n
 
 # Qt's X11 support needs these, and several distributions don't preinstall them.
 ldconfig="$(command -v ldconfig || echo /sbin/ldconfig)"
+"$py" -m pip install --quiet --disable-pip-version-check --target "$work/tools" patchelf
 for lib in cursor icccm image keysyms render-util util; do
   found="$("$ldconfig" -p | grep -o "/.*x86.64.*/libxcb-$lib\.so\.[0-9]*\|/usr/lib/libxcb-$lib\.so\.[0-9]*" | head -n1 || true)"
-  if [ -n "$found" ]; then cp -L "$found" "$qt/Qt/lib/"; else echo "libxcb-$lib not found" >&2; exit 1; fi
+  if [ -n "$found" ]; then
+    cp -L "$found" "$qt/Qt/lib/"
+    # They depend on each other, and must not rely on copies in the system.
+    "$work/tools/bin/patchelf" --set-rpath '$ORIGIN' "$qt/Qt/lib/$(basename "$found")"
+  else echo "libxcb-$lib not found" >&2; exit 1; fi
 done
 
 while :; do  # removing one library can make another unneeded
