@@ -32,18 +32,17 @@ paru -S rufina
 
 Use `yay` or another AUR helper if you prefer. The package adds Rufina to your application menu.
 
-On other distributions, install `pipx`, `udisks2` and `dosfstools` with your package manager, then let pipx fetch the window toolkit:
+On other distributions, install `udisks2` and `dosfstools` with your package manager if they're missing. Then download **rufina-installer.sh** from the [latest release](https://github.com/BloodshedRomance/rufina/releases/latest) and run it:
 
 ```sh
-pipx install "rufina[gui] @ git+https://github.com/BloodshedRomance/rufina"
-rufina --add-menu-entry
+sh rufina-installer.sh
 ```
 
-If the `rufina` command isn't found, run `pipx ensurepath` and open a new terminal.
+It installs Rufina for your user only, without root, and adds it to your application menu. It downloads the window toolkit from PyPI, so you need to be online. On Debian and Ubuntu it also needs `python3-venv`.
 
-Formatting as NTFS also needs `mkfs.ntfs`, from the `ntfs-3g` or `ntfsprogs` package.
+Formatting as NTFS needs `mkfs.ntfs`, from the `ntfsprogs` or `ntfs-3g` package, depending on your distribution.
 
-To uninstall, remove the `rufina` package, or if you used pipx, run `rufina --remove-menu-entry` and then `pipx uninstall rufina`.
+To update, run the newer installer. To uninstall, remove the `rufina` package, or run `sh rufina-installer.sh --uninstall`.
 
 ## Use
 

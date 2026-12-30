@@ -1,0 +1,68 @@
+#!/bin/sh
+# Rufina installer. Installs for the current user only; needs no root.
+#   sh rufina-installer.sh              install or update
+#   sh rufina-installer.sh --uninstall  remove
+set -eu
+
+VERSION="@VERSION@"
+APP="${XDG_DATA_HOME:-$HOME/.local/share}/rufina-app"
+BIN="$HOME/.local/bin"
+LINK="$BIN/rufina"
+SELF="$0"
+
+fail() { echo "Error: $*" >&2; exit 1; }
+ours() { [ -L "$LINK" ] && [ "$(readlink "$LINK")" = "$APP/bin/rufina" ]; }
+
+[ "$(id -u)" -ne 0 ] || fail "run this as your normal user, not as root."
+
+case "${1:-}" in
+  "") ;;
+  --uninstall)
+    if ours; then
+      "$LINK" --remove-menu-entry || true
+      rm -f "$LINK"
+    fi
+    if [ -f "$APP/pyvenv.cfg" ]; then rm -rf "$APP"; fi
+    echo "Rufina was removed."
+    exit 0 ;;
+  *) fail "unknown option $1. Use no option to install, or --uninstall." ;;
+esac
+
+command -v python3 >/dev/null || fail "Python 3.11 or newer is required."
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
+  fail "Python 3.11 or newer is required; this is $(python3 --version)."
+if { [ -e "$LINK" ] || [ -L "$LINK" ]; } && ! ours; then
+  fail "$LINK already exists and wasn't made by this installer. Remove it first."
+fi
+if [ -e "$APP" ] && [ ! -f "$APP/pyvenv.cfg" ]; then
+  fail "$APP already exists and wasn't made by this installer."
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 1' INT TERM
+WHEEL="$WORK/@WHEEL@"
+sed '1,/^__PAYLOAD__$/d' "$SELF" | base64 -d > "$WHEEL"
+echo "@SHA256@  $WHEEL" | sha256sum -c - >/dev/null 2>&1 ||
+  fail "this installer is damaged. Download it again."
+
+echo "Installing Rufina $VERSION to $APP"
+python3 -m venv --clear "$APP" ||
+  fail "could not create a Python environment. On Debian and Ubuntu, install python3-venv."
+echo "Downloading the window toolkit (PySide6) from PyPI. This can take a minute."
+"$APP/bin/python" -m pip install --quiet --disable-pip-version-check "$WHEEL[gui]" ||
+  fail "the download failed. Check your connection and run this again."
+
+mkdir -p "$BIN"
+ln -sfn "$APP/bin/rufina" "$LINK"
+PATH="$BIN:$PATH" "$LINK" --add-menu-entry
+
+if ! command -v udisksctl >/dev/null; then
+  echo "Note: Rufina needs UDisks2. Install the udisks2 package."
+fi
+if ! PATH="$PATH:/usr/sbin:/sbin" command -v mkfs.vfat >/dev/null; then
+  echo "Note: Windows sticks and FAT32 need the dosfstools package."
+fi
+echo "Done. Open Rufina from your application menu, or run: $LINK"
+exit 0
+__PAYLOAD__
