@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
@@ -80,6 +80,7 @@ jobs:
       - run: pip install -e ".[gui,dev]"
       - run: pytest -ra
       - name: Write to disk images
+        if: ${{ !cancelled() }}
         run: |
           url=https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-standard-3.25.1-x86_64.iso
           curl -fsSLo hybrid.iso "$url"
@@ -90,6 +91,7 @@ jobs:
           mkisofs -quiet -udf -V UEFITEST -o uefi.iso tree
           python tests/mac_e2e.py hybrid.iso uefi.iso out
       - run: packaging/build-macos.sh
+        if: ${{ !cancelled() }}
       - name: Start the app from the disk image
         run: |
           hdiutil attach -quiet -mountpoint /tmp/dmg dist/*.dmg
@@ -110,7 +112,7 @@ jobs:
             dist/*.dmg
             screen.png
       - uses: actions/upload-artifact@v5
-        if: always() && matrix.runner == 'macos-15'
+        if: always() && matrix.runner == 'macos-15-intel'
         with:
           name: mac-sticks
           retention-days: 3

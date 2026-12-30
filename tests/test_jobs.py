@@ -120,7 +120,7 @@ def test_windows_copy(fake, make_udf):
     big = drive(1 << 30)
     jobs.run(fake, big, info, jobs.Job(), options=WindowsOptions(bypass_requirements=True))
     assert (fake.target / "sources/boot.wim").read_bytes() == files["sources/boot.wim"]
-    assert not (fake.target / "AutoUnattend.xml").exists()
+    assert "AutoUnattend.xml" not in os.listdir(fake.target)
     assert b"BypassTPMCheck" in (fake.target / "autounattend.xml").read_bytes()
     assert fake.calls[-1] == "unmount"
 
