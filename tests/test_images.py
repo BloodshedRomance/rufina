@@ -6,8 +6,8 @@ import zipfile
 
 import pytest
 
-from stickwright import images
-from stickwright.images import ImageError, ImageStream, Mode, probe
+from rufina import images
+from rufina.images import ImageError, ImageStream, Mode, probe
 
 
 def disk(size=1 << 20):

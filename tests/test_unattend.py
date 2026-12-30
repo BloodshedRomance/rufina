@@ -2,7 +2,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from stickwright.unattend import WindowsOptions, build, username_problem
+from rufina.unattend import WindowsOptions, build, username_problem
 
 NS = "{urn:schemas-microsoft-com:unattend}"
 

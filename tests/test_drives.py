@@ -2,8 +2,8 @@
 
 import pytest
 
-from stickwright import udisks
-from stickwright.udisks import I_BLOCK, I_DRIVE, I_FS, I_PART, DiskError, UDisks
+from rufina import udisks
+from rufina.udisks import I_BLOCK, I_DRIVE, I_FS, I_PART, DiskError, UDisks
 
 
 def block(dev, drive, **kw):

@@ -21,4 +21,4 @@ Version 0.1.0, December 2026. These tests ran in virtual machines with emulated 
 - Secure Boot
 - Memory cards in built-in card readers
 
-If you try one of these, please [report how it went](https://github.com/BloodshedRomance/stickwright/issues), including your distribution, the image and the text from the **Log** button.
+If you try one of these, please [report how it went](https://github.com/BloodshedRomance/rufina/issues), including your distribution, the image and the text from the **Log** button.

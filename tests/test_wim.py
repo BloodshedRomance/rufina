@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from stickwright import wim
+from rufina import wim
 
 
 def reader(path):

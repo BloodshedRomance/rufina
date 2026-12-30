@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from stickwright.udf import UdfError, UdfImage
+from rufina.udf import UdfError, UdfImage
 
 
 def test_reads_tree(make_udf):

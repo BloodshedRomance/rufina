@@ -35,7 +35,7 @@ from . import __version__, images, jobs, unattend
 from .images import ImageInfo, Mode
 from .udisks import DiskError, Drive, UDisks, human_size
 
-ICON = os.path.join(os.path.dirname(__file__), "stickwright.svg")
+ICON = os.path.join(os.path.dirname(__file__), "rufina.svg")
 POLL_SECONDS = 2
 FOLDER_KEY = "image_folder"
 
@@ -188,7 +188,7 @@ class LogDialog(QDialog):
 class MainWindow(QMainWindow):
     def __init__(self, watch: bool = True):
         super().__init__()
-        self.setWindowTitle("Stickwright")
+        self.setWindowTitle("Rufina")
         self.setAcceptDrops(True)
         self.image: ImageInfo | None = None
         self.worker: Worker | None = None
@@ -528,12 +528,12 @@ class MainWindow(QMainWindow):
     def about(self) -> None:
         QMessageBox.about(
             self,
-            "About Stickwright",
-            f"<h3>Stickwright {__version__}</h3>"
+            "About Rufina",
+            f"<h3>Rufina {__version__}</h3>"
             "<p>Write bootable USB sticks from Linux.</p>"
             "<p>Free software under the GNU GPL, version 3 or later.<br>"
-            '<a href="https://github.com/BloodshedRomance/stickwright">'
-            "github.com/BloodshedRomance/stickwright</a></p>"
+            '<a href="https://github.com/BloodshedRomance/rufina">'
+            "github.com/BloodshedRomance/rufina</a></p>"
             "<p>Inspired by Rufus, but not affiliated with it.</p>",
         )
 
@@ -610,7 +610,7 @@ class MainWindow(QMainWindow):
                 answer = QMessageBox.question(
                     self,
                     "Stop writing?",
-                    "The stick is not finished. Stop and close Stickwright?",
+                    "The stick is not finished. Stop and close Rufina?",
                 )
                 if answer != QMessageBox.StandardButton.Yes:
                     event.ignore()
@@ -640,7 +640,7 @@ def _inhibit_sleep() -> int | None:
     address = DBusAddress(
         "/org/freedesktop/login1", "org.freedesktop.login1", "org.freedesktop.login1.Manager"
     )
-    args = ("sleep:idle", "Stickwright", "Writing a USB stick", "block")
+    args = ("sleep:idle", "Rufina", "Writing a USB stick", "block")
     try:
         with open_dbus_connection(bus="SYSTEM", enable_fds=True) as conn:
             reply = conn.send_and_get_reply(
@@ -655,10 +655,10 @@ def _inhibit_sleep() -> int | None:
 
 def main(argv: list[str]) -> int:
     app = QApplication(argv)
-    app.setApplicationName("stickwright")
-    app.setOrganizationName("stickwright")
-    app.setApplicationDisplayName("Stickwright")
-    app.setDesktopFileName("stickwright")
+    app.setApplicationName("rufina")
+    app.setOrganizationName("rufina")
+    app.setApplicationDisplayName("Rufina")
+    app.setDesktopFileName("rufina")
     app.setWindowIcon(QIcon(ICON))
     window = MainWindow()
     window.show()

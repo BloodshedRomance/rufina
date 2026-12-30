@@ -3,10 +3,10 @@ import os
 
 import pytest
 
-from stickwright import images, jobs, wim
-from stickwright.udf import UdfImage
-from stickwright.udisks import Drive
-from stickwright.unattend import WindowsOptions
+from rufina import images, jobs, wim
+from rufina.udf import UdfImage
+from rufina.udisks import Drive
+from rufina.unattend import WindowsOptions
 
 SIZE = 32 << 20
 

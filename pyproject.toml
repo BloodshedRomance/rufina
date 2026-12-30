@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stickwright"
+name = "rufina"
 description = "Write bootable USB sticks from Linux, with a simple window"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,17 +18,17 @@ gui = ["PySide6-Essentials>=6.5"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]
-stickwright = "stickwright.__main__:main"
+rufina = "rufina.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/BloodshedRomance/stickwright"
-Issues = "https://github.com/BloodshedRomance/stickwright/issues"
+Homepage = "https://github.com/BloodshedRomance/rufina"
+Issues = "https://github.com/BloodshedRomance/rufina/issues"
 
 [tool.setuptools.dynamic]
-version = { attr = "stickwright.__version__" }
+version = { attr = "rufina.__version__" }
 
 [tool.setuptools.package-data]
-stickwright = ["*.svg"]
+rufina = ["*.svg"]
 
 [tool.ruff]
 line-length = 100
